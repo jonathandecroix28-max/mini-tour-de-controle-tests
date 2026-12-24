@@ -1,0 +1,16 @@
+.DS_Store
+Thumbs.db
+*~
+
+.vscode/
+*.swp
+
+.env
+.env.*
+*.pem
+*.key
+credentials.json
+token.json
+
+*.tmp
+*.log
