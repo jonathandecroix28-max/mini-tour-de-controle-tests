@@ -1,0 +1,32 @@
+name: CI - Qualité & Lint
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  lint-and-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Récupération du code
+        uses: actions/checkout@v4
+
+      - name: Installation de Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Vérification de la syntaxe de Button.gs
+        run: |
+          cp apps-script/Button.gs /tmp/Button.js
+          node --check /tmp/Button.js
+          echo "Syntaxe Apps Script OK"
+
+      - name: Vérification des fichiers essentiels (IA & Doc)
+        run: |
+          test -f .github/copilot-instructions.md || (echo "copilot-instructions.md manquant !" && exit 1)
+          test -s README.md || (echo "README.md vide ou manquant !" && exit 1)
+          echo "Structure du projet OK"
