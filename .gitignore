@@ -4,6 +4,8 @@ Thumbs.db
 
 .vscode/
 *.swp
+evals
+tests
 
 .env
 .env.*
