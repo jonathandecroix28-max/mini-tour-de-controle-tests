@@ -72,4 +72,6 @@ Contrôle que le JSON est valide, que les clés et valeurs respectent le schéma
     "Date": "2026-12-28"
   }
 ]
+```
+
 La date de l'exemple est illustrative : utilise toujours la date du jour.
