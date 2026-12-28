@@ -27,6 +27,6 @@ jobs:
 
       - name: Vérification des fichiers essentiels (IA & Doc)
         run: |
-          test -f .github/copilot-instructions.md || (echo "copilot-instructions.md manquant !" && exit 1)
+          test -f .github/skills/generation-cas-de-test/SKILL.md || (echo "SKILL.md manquant !" && exit 1)
           test -s README.md || (echo "README.md vide ou manquant !" && exit 1)
           echo "Structure du projet OK"
