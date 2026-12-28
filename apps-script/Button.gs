@@ -1,7 +1,6 @@
-const IDX_STATUT = 7;
+const IDX_STATUT = 7; 
 const IDX_CRITICITE = 3;
 const NB_COLONNES_CAMPAGNE = 8;
-
 
 function genererResumeEchecs() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -58,45 +57,51 @@ function genererResumeEchecs() {
 
   SpreadsheetApp.getUi().alert(message);
 
-  // Optionnel : alerte email automatique s'il y a au moins 1 FAIL Critique
-  // if (nbCritiques > 0) {
-  //   const destinataire = Session.getActiveUser().getEmail();
-  //   MailApp.sendEmail({
-  //     to: destinataire,
-  //     subject: `[QA ALERTE] ${nbCritiques} test(s) FAIL Critique(s)`,
-  //     body: `${message}\n\nVoir l'onglet Resume_Echecs : ${ss.getUrl()}`
-  //   });
-  // }
+  if (nbCritiques > 0) {
+    const destinataire = Session.getActiveUser().getEmail();
+    if (destinataire) {
+      MailApp.sendEmail({
+        to: destinataire,
+        subject: `[QA ALERTE] ${nbCritiques} test(s) FAIL Critique(s)`,
+        body: `${message}\n\nVoir l'onglet Resume_Echecs : ${ss.getUrl()}`
+      });
+    }
+  }
 }
-
 
 function ouvrirImportFichierJSON() {
   const html = HtmlService.createHtmlOutput(`
     <div style="font-family: Arial, sans-serif; padding: 12px;">
       <p style="margin-top: 0;">Sélectionne un fichier <b>.json</b> généré par l'IA :</p>
       <input type="file" id="jsonFile" accept=".json,application/json" style="margin-bottom: 12px;" /><br>
-      <button onclick="importer()" style="padding: 8px 14px; cursor: pointer;">Importer dans Campagne_Tests</button>
+      <button id="btnImport" onclick="importer()" style="padding: 8px 14px; cursor: pointer;">Importer dans Campagne_Tests</button>
       <p id="status" style="margin-top: 12px; font-size: 13px;"></p>
     </div>
     <script>
       function importer() {
         const input = document.getElementById('jsonFile');
+        const btn = document.getElementById('btnImport');
         const status = document.getElementById('status');
         if (!input.files.length) {
+          status.style.color = "#b45309";
           status.textContent = "Choisis d'abord un fichier .json.";
           return;
         }
         const reader = new FileReader();
         reader.onload = function(e) {
+          btn.disabled = true;
+          status.style.color = "#374151";
           status.textContent = "Import en cours...";
           google.script.run
             .withSuccessHandler(function(msg) {
+              btn.disabled = false;
               status.style.color = "green";
               status.textContent = msg;
             })
             .withFailureHandler(function(err) {
+              btn.disabled = false;
               status.style.color = "red";
-              status.textContent = "Erreur : " + err.message;
+              status.textContent = "Erreur : " + (err && err.message ? err.message : err);
             })
             .traiterContenuJSON(e.target.result);
         };
@@ -104,12 +109,11 @@ function ouvrirImportFichierJSON() {
       }
     </script>
   `)
-    .setWidth(360)
-    .setHeight(190);
+    .setWidth(380)
+    .setHeight(210);
 
   SpreadsheetApp.getUi().showModalDialog(html, "Importer un fichier JSON (IA)");
 }
-
 
 function traiterContenuJSON(texteBrut) {
   let casDeTests;
@@ -132,7 +136,7 @@ function traiterContenuJSON(texteBrut) {
   const entetesAttendues = [
     "ID_Test",
     "Module_SAP",
-    "Type",
+    "Statut_Attendu",
     "Criticite",
     "Description_Scenario",
     "Donnee_Entree_Mock",
@@ -140,29 +144,69 @@ function traiterContenuJSON(texteBrut) {
     "Statut"
   ];
 
-  const h1 = String(feuilleSource.getRange("H1").getValue() || "").trim();
-  if (feuilleSource.getLastRow() === 0) {
+  const lastRowInitial = feuilleSource.getLastRow();
+  if (lastRowInitial === 0) {
     feuilleSource.getRange(1, 1, 1, NB_COLONNES_CAMPAGNE).setValues([entetesAttendues]);
     feuilleSource.getRange(1, 1, 1, NB_COLONNES_CAMPAGNE).setFontWeight("bold");
-  } else if (h1 !== "Statut") {
-    feuilleSource.getRange("H1").setValue("Statut").setFontWeight("bold");
+  } else {
+    const c1 = String(feuilleSource.getRange("C1").getValue() || "").trim();
+    if (c1 !== "Statut_Attendu") {
+      feuilleSource.getRange("C1").setValue("Statut_Attendu").setFontWeight("bold");
+    }
+    const h1 = String(feuilleSource.getRange("H1").getValue() || "").trim();
+    if (h1 !== "Statut") {
+      feuilleSource.getRange("H1").setValue("Statut").setFontWeight("bold");
+    }
   }
 
-  const nouvellesLignes = casDeTests.map((t) => [
-    t.ID_Test || "",
-    t.Module_SAP || "",
-    t.Type || "",
-    t.Criticite || "Moyenne",
-    t.Description_Scenario || "",
-    t.Donnee_Entree_Mock || "",
-    t.Date || new Date().toISOString().slice(0, 10),
-    "A_TESTER"
-  ]);
+  const idsExistants = new Set();
+  if (lastRowInitial > 1) {
+    const idsCol = feuilleSource.getRange(2, 1, lastRowInitial - 1, 1).getValues();
+    idsCol.forEach((r) => {
+      const val = String(r[0] || "").trim();
+      if (val) idsExistants.add(val);
+    });
+  }
+
+  const dateDuJour = new Date().toISOString().slice(0, 10);
+  const nouvellesLignes = [];
+  let ignoresDoublons = 0;
+
+  for (const t of casDeTests) {
+    if (!t || typeof t !== "object") continue;
+    const idTest = String(t.ID_Test || "").trim();
+    const description = String(t.Description_Scenario || "").trim();
+    if (!idTest || !description) continue;
+
+    if (idsExistants.has(idTest)) {
+      ignoresDoublons++;
+      continue;
+    }
+    idsExistants.add(idTest);
+
+    const statutAttendu = String(t.Statut_Attendu ?? t.Statut ?? t.Status ?? t.Type ?? "").trim();
+
+    nouvellesLignes.push([
+      idTest,
+      String(t.Module_SAP || "").trim(),
+      statutAttendu,
+      String(t.Criticite || "Moyenne").trim(),
+      description,
+      String(t.Donnee_Entree_Mock || "").trim(),
+      String(t.Date || dateDuJour).trim(),
+      "A_TESTER"
+    ]);
+  }
+
+  if (nouvellesLignes.length === 0) {
+    return `Aucun nouveau cas importé (${ignoresDoublons} doublon(s) ignoré(s) ou entrées incomplètes).`;
+  }
 
   const premiereLigneVide = feuilleSource.getLastRow() + 1;
   feuilleSource
     .getRange(premiereLigneVide, 1, nouvellesLignes.length, NB_COLONNES_CAMPAGNE)
     .setValues(nouvellesLignes);
 
-  return `${nouvellesLignes.length} cas de test(s) importé(s) avec statut A_TESTER !`;
+  const suffixeDoublons = ignoresDoublons > 0 ? ` (${ignoresDoublons} doublon(s) ignoré(s))` : "";
+  return `${nouvellesLignes.length} cas de test(s) importé(s) avec statut A_TESTER${suffixeDoublons} !`;
 }

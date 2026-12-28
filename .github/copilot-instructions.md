@@ -38,7 +38,7 @@ Chaque objet du tableau contient exactement les clés suivantes, dans cet ordre,
 |---|---|
 | `ID_Test` | `TEST-XXX` (3 chiffres minimum), unique dans le fichier, à partir de `TEST-001` sauf numéro de départ demandé |
 | `Module_SAP` | Une seule valeur : `Stock`, `Commande`, `Facturation` ou `Supply Chain` |
-| `Status` | `PASS`, `FAIL` ou `BLOCKED` |
+| `Statut_Attendu` | `PASS`, `FAIL` ou `BLOCKED` |
 | `Criticite` | `Basse`, `Moyenne`, `Haute` ou `Critique` |
 | `Description_Scenario` | Phrase courte : action et résultat attendu |
 | `Donnee_Entree_Mock` | Donnée fictive utilisée |
@@ -56,7 +56,7 @@ Contrôle que le JSON est valide, que les clés et valeurs respectent le schéma
   {
     "ID_Test": "TEST-001",
     "Module_SAP": "Commande",
-    "Status": "PASS",
+    "Statut_Attendu": "PASS",
     "Criticite": "Haute",
     "Description_Scenario": "Validation d'une commande fournisseur standard : le statut passe à Validé.",
     "Donnee_Entree_Mock": "Fournisseur: F-999, Qte: 50, Ref: ART-01",
@@ -65,7 +65,7 @@ Contrôle que le JSON est valide, que les clés et valeurs respectent le schéma
   {
     "ID_Test": "TEST-002",
     "Module_SAP": "Commande",
-    "Status": "FAIL",
+    "Statut_Attendu": "FAIL",
     "Criticite": "Haute",
     "Description_Scenario": "Validation avec quantité négative : le système doit rejeter la saisie.",
     "Donnee_Entree_Mock": "Fournisseur: F-999, Qte: -10, Ref: ART-01",
