@@ -2,6 +2,10 @@ const IDX_STATUT = 7;
 const IDX_CRITICITE = 3;
 const NB_COLONNES_CAMPAGNE = 8;
 
+function neutraliser(valeur) {
+  return typeof valeur === "string" && /^[=+\-@\t\r\n]/.test(valeur) ? "'" + valeur : valeur;
+}
+
 function genererResumeEchecs() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const feuilleSource = ss.getSheetByName("Campagne_Tests");
@@ -44,7 +48,7 @@ function genererResumeEchecs() {
     feuilleResume.clear();
   }
 
-  feuilleResume.getRange(1, 1, lignesEchecs.length, entetes.length).setValues(lignesEchecs);
+  feuilleResume.getRange(1, 1, lignesEchecs.length, entetes.length).setValues(lignesEchecs.map((l) => l.map(neutraliser)));
   feuilleResume.getRange(1, 1, 1, entetes.length).setFontWeight("bold");
   feuilleResume.autoResizeColumns(1, entetes.length);
 
@@ -136,7 +140,7 @@ function traiterContenuJSON(texteBrut) {
   const entetesAttendues = [
     "ID_Test",
     "Module_SAP",
-    "Statut_Attendu",
+    "Resultat_Attendu",
     "Criticite",
     "Description_Scenario",
     "Donnee_Entree_Mock",
@@ -150,8 +154,8 @@ function traiterContenuJSON(texteBrut) {
     feuilleSource.getRange(1, 1, 1, NB_COLONNES_CAMPAGNE).setFontWeight("bold");
   } else {
     const c1 = String(feuilleSource.getRange("C1").getValue() || "").trim();
-    if (c1 !== "Statut_Attendu") {
-      feuilleSource.getRange("C1").setValue("Statut_Attendu").setFontWeight("bold");
+    if (c1 !== "Resultat_Attendu") {
+      feuilleSource.getRange("C1").setValue("Resultat_Attendu").setFontWeight("bold");
     }
     const h1 = String(feuilleSource.getRange("H1").getValue() || "").trim();
     if (h1 !== "Statut") {
@@ -168,7 +172,7 @@ function traiterContenuJSON(texteBrut) {
     });
   }
 
-  const dateDuJour = new Date().toISOString().slice(0, 10);
+  const dateDuJour = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), "yyyy-MM-dd");
   const nouvellesLignes = [];
   let ignoresDoublons = 0;
 
@@ -176,7 +180,8 @@ function traiterContenuJSON(texteBrut) {
     if (!t || typeof t !== "object") continue;
     const idTest = String(t.ID_Test || "").trim();
     const description = String(t.Description_Scenario || "").trim();
-    if (!idTest || !description) continue;
+    const resultatAttendu = String(t.Resultat_Attendu || "").trim();
+    if (!idTest || !description || !resultatAttendu) continue;
 
     if (idsExistants.has(idTest)) {
       ignoresDoublons++;
@@ -184,12 +189,10 @@ function traiterContenuJSON(texteBrut) {
     }
     idsExistants.add(idTest);
 
-    const resultatAttendu = String(t.Resultat_Attendu || "").trim();
-
     nouvellesLignes.push([
       idTest,
       String(t.Module_SAP || "").trim(),
-      statutAttendu,
+      resultatAttendu,
       String(t.Criticite || "Moyenne").trim(),
       description,
       String(t.Donnee_Entree_Mock || "").trim(),
@@ -205,7 +208,7 @@ function traiterContenuJSON(texteBrut) {
   const premiereLigneVide = feuilleSource.getLastRow() + 1;
   feuilleSource
     .getRange(premiereLigneVide, 1, nouvellesLignes.length, NB_COLONNES_CAMPAGNE)
-    .setValues(nouvellesLignes);
+    .setValues(nouvellesLignes.map((l) => l.map(neutraliser)));
 
   const suffixeDoublons = ignoresDoublons > 0 ? ` (${ignoresDoublons} doublon(s) ignoré(s))` : "";
   return `${nouvellesLignes.length} cas de test(s) importé(s) avec statut A_TESTER${suffixeDoublons} !`;
