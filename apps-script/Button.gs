@@ -184,7 +184,7 @@ function traiterContenuJSON(texteBrut) {
     }
     idsExistants.add(idTest);
 
-    const statutAttendu = String(t.Statut_Attendu ?? t.Statut ?? t.Status ?? t.Type ?? "").trim();
+    const resultatAttendu = String(t.Resultat_Attendu || "").trim();
 
     nouvellesLignes.push([
       idTest,
